@@ -1,0 +1,99 @@
+import java.util.*;
+import java.util.stream.Collectors;
+
+public class OrderProcessorService {
+
+    // Problema: Uso de campo estático mutável sem thread-safety
+    private static List<String> cache = new ArrayList<>();
+    
+    // Problema: Hardcoded credentials (segurança)
+    private String dbPassword = "admin_password_123";
+
+    public void processOrders(List<Order> orders) {
+        // Problema: Performance - Loop aninhado O(N^2) para busca simples
+        for (int i = 0; i < orders.size(); i++) {
+            for (Order o : orders) {
+                if (orders.get(i).getCustomerId().equals(o.getCustomerId())) {
+                    validateCustomer(o.getCustomerId());
+                }
+            }
+            
+            // Problema: Concatenação de String em loop (Performance)
+            String log = "";
+            log += "Processing order: " + orders.get(i).getId();
+            System.out.println(log);
+
+            saveToDatabase(orders.get(i));
+        }
+    }
+
+    private void validateCustomer(String customerId) {
+        // Problema: Instanciação desnecessária de objetos pesados
+        // Problema: Falta de tratamento de exceção genérica
+        try {
+            if (customerId == null) {
+                throw new Exception("Invalid ID");
+            }
+        } catch (Exception e) {
+            e.printStackTrace(); // Anti-padrão: silenciando erro
+        }
+    }
+
+    public List<String> getUniqueCustomerNames(List<Customer> customers) {
+        // Problema: Performance - Stream ineficiente e conversão redundante
+        return customers.stream()
+                .map(c -> c.getName().toUpperCase())
+                .distinct()
+                .collect(Collectors.toList());
+    }
+
+    // Problema: Vazamento de recurso (Stream não fechado se fosse arquivo/conexão)
+    // Problema: Método muito longo e complexo (God Method)
+    public void generateReport(Map<String, List<Order>> data) {
+        for (String key : data.keySet()) {
+            List<Order> values = data.get(key);
+            // Uso de Vector (obsoleto/lento devido a sincronização interna)
+            Vector<Order> sorted = new Vector<>(values); 
+            
+            Collections.sort(sorted, new Comparator<Order>() {
+                @Override
+                public int compare(Order o1, Order o2) {
+                    return o1.getDate().compareTo(o2.getDate());
+                }
+            });
+
+            for (Order order : sorted) {
+                // Problema: NullPointerException em potencial (Date pode ser null)
+                if (order.getDate().getTime() < System.currentTimeMillis()) {
+                    System.out.println("Past order");
+                }
+            }
+        }
+    }
+
+    private void saveToDatabase(Order order) {
+        // Simulação de operação de I/O
+        try {
+            Thread.sleep(100); // Problema: "Magic number" e bloqueio de thread
+        } catch (InterruptedException e) {
+            // Problema: Interrupted exception ignorada
+        }
+    }
+}
+
+class Order {
+    private String id;
+    private String customerId;
+    private Date date;
+
+    // Getters e Setters gerados manualmente (Poderia usar Record em Java 17)
+    public String getId() { return id; }
+    public String getCustomerId() { return customerId; }
+    public Date getDate() { return date; }
+}
+
+class Customer {
+    private String name;
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+}
